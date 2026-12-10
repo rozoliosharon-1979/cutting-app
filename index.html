@@ -60,6 +60,7 @@ h2 { font-family: var(--font-display); font-weight: 500; font-size: 19px; margin
 .muted { color: var(--muted); }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
 html, body { overflow-x: hidden; }
+@supports (overflow-x: clip) { html, body { overflow-x: clip; } }   /* clip: לא שובר שורת כותרות קבועה */
 .stack > *, .app > section { min-width: 0; }
 input.numf { direction: ltr; text-align: right; }
 .stack { display: grid; gap: 14px; }
@@ -84,6 +85,12 @@ label.f input, label.f select { font: inherit; font-size: 16px; color: var(--ink
 table.grid { border-collapse: collapse; width: 100%; min-width: 640px; font-variant-numeric: tabular-nums; }
 table.grid th { font-size: 13px; color: var(--muted); font-weight: 700; text-align: right; padding: 4px 4px 6px; white-space: nowrap; }
 table.grid td { padding: 2px; border-top: 1px solid var(--line); }
+/* במחשב: שורת הכותרות נשארת למעלה כשגוללים */
+@media (min-width: 721px) {
+  .tscroll { overflow: visible; }
+  table.grid { min-width: 0; }
+  table.grid thead th { position: sticky; top: 0; z-index: 3; background: var(--card); box-shadow: 0 1px 0 var(--line); }
+}
 table.grid td.n { width: 34px; text-align: center; color: var(--muted); font-size: 13px; }
 table.grid input[type=text], table.grid input[type=number] { font: inherit; font-size: 16px; width: 100%; min-width: 0; border: 1px solid transparent;
   background: transparent; color: var(--ink); padding: 7px 6px; border-radius: 6px; }
