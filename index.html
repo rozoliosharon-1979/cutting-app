@@ -2746,6 +2746,23 @@ function drawBoard(b) {
     partLabel(g, p, b);
     g.addEventListener("pointerdown", ev => startDrag(ev, p.uid, svg));
   }
+  // קבוצה: מסגרת בולטת מסביב לכל החלקים של אותה קבוצה, כדי שלא יחליפו אותם בטעות
+  const groups = new Map();
+  for (const p of mine) if (p.g) { if (!groups.has(p.g)) groups.set(p.g, []); groups.get(p.g).push(p); }
+  for (const [gname, gp] of groups) {
+    const pad = 5 / scale;
+    const x0 = Math.min(...gp.map(p => p.x)) - pad, x1 = Math.max(...gp.map(p => p.x + p.dx)) + pad;
+    const yTop = Math.min(...gp.map(p => b.W - p.y - p.dy)) - pad, yBot = Math.max(...gp.map(p => b.W - p.y)) + pad;
+    const gg = el("g", { class: "grpbox", "pointer-events": "none" }, svg);
+    el("rect", { x: x0, y: yTop, width: x1 - x0, height: yBot - yTop, rx: 10 / scale, fill: "none",
+      stroke: "#5b2bb5", "stroke-width": 4 / scale, "stroke-dasharray": `${12 / scale},${6 / scale}` }, gg);
+    const fs = 13 / scale, label = `קבוצה ${gname}`;
+    const tw = (label.length * 7.5 + 14) / scale, ty = Math.max(yTop, fs * 1.4);
+    el("rect", { x: x0 + 8 / scale, y: ty - fs * 1.2, width: tw, height: fs * 1.45, rx: 4 / scale, fill: "#5b2bb5" }, gg);
+    const t = el("text", { x: x0 + 8 / scale + tw / 2, y: ty - fs * 0.15, "font-size": fs, "font-weight": "bold", fill: "#fff",
+      "text-anchor": "middle", "font-family": "Arial, sans-serif" }, gg);
+    t.textContent = label;
+  }
   drawBubbles(svg);
   const step = b.L > 1500 ? 500 : 250;
   for (let v = 0; v <= b.L; v += step) {
