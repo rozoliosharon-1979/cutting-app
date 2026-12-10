@@ -154,6 +154,18 @@ table.grid .star.on { color: var(--accent); border-color: var(--accent); }
 [hidden] { display: none !important; }
 #busy { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.45); display: grid; place-items: center; color: #fff; font-size: 18px; }
 #busy div { background: #222; padding: 16px 22px; border-radius: 10px; }
+/* צילום רציף: מגש הדפים שצולמו */
+#shots { position: fixed; left: 0; right: 0; bottom: 0; z-index: 35; background: var(--card); color: var(--ink); border-top: 2px solid var(--accent);
+  box-shadow: 0 -6px 24px rgba(0,0,0,.25); padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); max-height: 70vh; overflow-y: auto; }
+#shots h2 { margin: 0 0 4px; font-size: 18px; }
+#shotList { display: flex; gap: 10px; overflow-x: auto; padding: 6px 0 10px; }
+.shot { position: relative; flex: 0 0 auto; width: 92px; text-align: center; font-size: 13px; color: var(--muted); }
+.shot img { width: 92px; height: 112px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); display: block; }
+.shot .x { position: absolute; top: -6px; left: -6px; width: 28px; height: 28px; padding: 0; border-radius: 50%; font-size: 15px; line-height: 1; }
+.shot.err { color: #c62828; } .shot.ok { color: var(--ink); }
+.shot div { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.3; margin-top: 3px; }
+.shot button.re { margin-top: 2px; padding: 2px 8px; font-size: 13px; }
+#shots .row .filebtn, #shots .row button { font-size: 16px; padding: 11px 16px; }
 #pdfStage { position: fixed; left: -99999px; top: 0; width: 1200px; }
 
 #lay { --ok: #1b8a3a; --bad: #c62828; --ink: #222; --muted: #666; --line: #ccc; --sel: #1565c0; }
@@ -291,7 +303,7 @@ table.grid .star.on { color: var(--accent); border-color: var(--accent); }
         <input type="file" id="camFile" accept="image/*" capture="environment" aria-label="צלם רשימת חלקים"></span>
       <span class="btn filebtn">🖼️ תמונה מהגלריה
         <input type="file" id="camPick" accept="image/*" aria-label="בחר תמונה מהגלריה"></span>
-      <span class="muted" style="font-size:14px">מצלמים דף בכתב יד, והפריסה מחושבת מיד</span>
+      <span class="muted" style="font-size:14px">מצלמים דף אחרי דף, וכל הדפים מתאחדים לטבלה אחת</span>
     </div>
     <textarea id="pasteNew" rows="3" placeholder="📋 העתק את טבלת החלקים מגוגל שיטס או מאקסל, ולחץ כאן לחיצה ארוכה ← הדבק. ייפתח פרויקט חדש."></textarea>
     <div id="projects" class="plist"><div class="none">טוען את הפרויקטים…</div></div>
@@ -307,17 +319,6 @@ table.grid .star.on { color: var(--accent); border-color: var(--accent); }
           <label class="f">שם פרויקט<input id="fName" type="text" autocomplete="off" placeholder="למשל: מטבח"></label>
           <label class="f">לקוח<input id="fClient" type="text" autocomplete="off" placeholder="למשל: איסטומין"></label>
           <label class="f">תאריך<input id="fDate" type="text" autocomplete="off" placeholder="26-10-26"></label>
-        </div>
-      </div>
-      <div class="card" id="morePages" hidden style="border:2px solid var(--accent)">
-        <h2 id="morePagesText" style="margin:0 0 6px">יש עוד דף?</h2>
-        <p class="muted" id="morePagesNote" style="margin:0 0 10px;font-size:14px"></p>
-        <div class="row">
-          <span class="btn filebtn primary">📷 צלם עוד דף
-            <input type="file" id="moreCam" accept="image/*" capture="environment" aria-label="צלם עוד דף"></span>
-          <span class="btn filebtn">🖼️ עוד דף מהגלריה
-            <input type="file" id="morePick" accept="image/*" aria-label="עוד דף מהגלריה"></span>
-          <button id="moreDone">זה הכל, חשב פריסה</button>
         </div>
       </div>
       <div class="card">
@@ -427,6 +428,19 @@ table.grid .star.on { color: var(--accent); border-color: var(--accent); }
 <div id="appToast" hidden></div>
 <div id="busy" hidden><div id="busyText">יוצר PDF…</div></div>
 <div id="pdfStage"></div>
+<div id="shots" dir="rtl" hidden role="dialog" aria-label="צילום רציף">
+  <h2 id="shotTitle">צילום רציף</h2>
+  <div class="muted" id="shotNote" style="font-size:14px">כל דף נקרא ברקע בזמן שאתה מצלם את הבא. בסוף כל הדפים מתאחדים לטבלה אחת.</div>
+  <div id="shotList"></div>
+  <div class="row">
+    <span class="btn filebtn primary">📷 צלם עוד דף
+      <input type="file" id="shotCam" accept="image/*" capture="environment" aria-label="צלם עוד דף"></span>
+    <span class="btn filebtn">🖼️ מהגלריה
+      <input type="file" id="shotPick" accept="image/*" aria-label="עוד דף מהגלריה"></span>
+    <button class="primary" id="shotDone">✓ סיים ואחד לטבלה</button>
+    <button id="shotCancel">ביטול</button>
+  </div>
+</div>
 
 <script type="text/plain" id="optSrc">// אופטימיזציית פריסת חיתוך - אותו חישוב כמו cutting_optimizer.py, ב-JavaScript (רץ בטלפון ובמחשב).
 // ציר X = אורך הלוח = כיוון הסיבים. X, Y מהפינה השמאלית-תחתונה. חיתוכי גיליוטינה בלבד.
@@ -3420,7 +3434,6 @@ function toast(msg) {
 }
 function show(v) {
   view = v;
-  if (v === "list" && $("morePages")) $("morePages").hidden = true;
   for (const id of ["vList", "vEdit", "vRun", "vLay", "vStock"]) $(id).hidden = id !== "v" + v[0].toUpperCase() + v.slice(1);
   $("goBar").hidden = v !== "edit";
   $("toList").hidden = v === "list";
@@ -4098,12 +4111,15 @@ Each row is one part: name/description, length, width (millimetres), quantity, a
 - Sizes may be written "600x400", "600*400", "600/400" or in separate columns. Keep the order as written: first number = length, second = width, unless column headers say otherwise.
 - Quantity: a number like "2 יח'", "x2", "×2" or a quantity column. Missing quantity = 1.
 - If the page says the sizes are in centimetres (ס"מ), convert to millimetres (×10). Otherwise keep the numbers as written.
-- A heading line that names a material (or a group/cabinet name) applies to the rows under it: put it in material (or group).
+- A heading line that names a material applies to the rows under it: put it in material.
+- A heading line that names a cabinet, unit or room (e.g. ארון 1, מטבח, חדר שינה) applies to the rows under it: put it in owner.
+- group only when the page explicitly says parts must be cut together with continuous grain (רצף סיבים / קבוצה). Otherwise leave group empty.
+- Any short remark written beside a row (e.g. קנט, חור לציר, לבדוק) goes in note.
 - rotate = true only if it says rotation is allowed or the part has no grain direction (מותר לסובב / בלי כיוון סיבים / ללא סיבים). Otherwise false.
 - Ignore crossed-out, erased or very faint writing, totals and prices.
 - Read every digit carefully: 1 / 4 / 7, 0 / 6 / 8, 3 / 8, 5 / 6. Write Hebrew names exactly as written, letter by letter.
 Reply with only JSON, no other text:
-{"parts":[{"name":"דלת","length":716,"width":396,"qty":2,"material":"","rotate":false,"group":""}],"unsure":["short Hebrew notes on values you were not sure of"]}`;
+{"parts":[{"name":"דלת","length":716,"width":396,"qty":2,"material":"","rotate":false,"group":"","owner":"","note":""}],"unsure":["short Hebrew notes on values you were not sure of"]}`;
 
 async function prepPhoto(file, maxCount) {
   let bmp;
@@ -4132,7 +4148,8 @@ function photoRows(data) {
   const list = Array.isArray(data) ? data : (data && Array.isArray(data.parts) ? data.parts : []);
   const n = v => { const t = String(v ?? "").replace(/[^\d.,]/g, "").replace(",", "."); return t && isFinite(+t) && +t > 0 ? String(+t) : ""; };
   return list.map(r => ({ name: String(r.name ?? "").trim(), length: n(r.length), width: n(r.width), qty: n(r.qty) || "1",
-      rotate: r.rotate === true || isYesTxt(r.rotate), material: String(r.material ?? "").trim(), group: String(r.group ?? "").trim() }))
+      rotate: r.rotate === true || isYesTxt(r.rotate), material: String(r.material ?? "").trim(), group: String(r.group ?? "").trim(),
+      owner: String(r.owner ?? "").trim(), note: String(r.note ?? "").trim() }))
     .filter(r => r.length && r.width);
 }
 const isYesTxt = v => ["כן", "yes", "y", "true", "1", "v", "✓", "x", "מותר"].includes(String(v ?? "").trim().toLowerCase());
@@ -4158,62 +4175,127 @@ function photoErr(e) {
   if (c === "images_unavailable" || c === "sampling_disabled") return "קריאת תמונות לא זמינה כאן. פתח את האפליקציה מהקישור שלה בכרום.";
   return "הקריאה לא הצליחה. בדוק את החיבור ונסה שוב" + (c ? ` (קוד: ${c})` : "") + ".";
 }
-async function photoParts(files, addToCur) {
-  files = [...(files || [])]; if (!files.length) return;
-  $("busy").hidden = false; $("busyText").textContent = "מכין את התמונה…";
-  try {
-    const sample = WEB ? webSample : window.claude && window.claude.use ? await window.claude.use("sample") : null;
-    const lim = sample ? await sample.limits().catch(() => null) : null;
-    if (!sample || !lim || !lim.images) throw { code: "images_unavailable" };
-    // כמה דפים: כל דף נקרא בנפרד, והשורות מתאחדות לרשימה אחת
-    let rows = [], unsure = [], emptyPages = 0;
-    for (let i = 0; i < files.length; i++) {
-      const pg = files.length > 1 ? ` דף ${i + 1} מתוך ${files.length}` : "";
-      $("busyText").textContent = "מכין את התמונה…" + pg;
-      const images = await prepPhoto(files[i], lim.images.maxCount || 1);
-      $("busyText").textContent = "קורא את הדף…" + pg + " (עד דקה לדף)";
-      const data = await sample.json(PHOTO_PROMPT, { images, modelTier: "complex" });
-      const got = photoRows(data);
-      if (!got.length) emptyPages++;
-      rows = rows.concat(got);
-      unsure = unsure.concat((data && Array.isArray(data.unsure) ? data.unsure : []).map(String).filter(Boolean).map(t => files.length > 1 ? `דף ${i + 1}: ${t}` : t));
-    }
-    unsure = unsure.slice(0, 6);
-    if (!rows.length) { $("busy").hidden = true; toast("לא מצאתי בתמונה שורות עם אורך ורוחב. נסה צילום ברור יותר."); return; }
-    const pagesTxt = files.length > 1 ? ` מ-${files.length} דפים` : "";
-    const emptyTxt = emptyPages ? ` ב-${emptyPages} דפים לא מצאתי מידות.` : "";
-    $("busy").hidden = true;
-    if (addToCur && cur) {
-      const blank = r => !String(r.length).trim() && !String(r.width).trim() && !String(r.name).trim();
-      cur.parts = cur.parts.filter(r => !blank(r)).concat(rows, [emptyPart()]);
-      renderTable("tParts", PART_COLS, cur.parts); touch(); await saveNow();
-      askMore(`נוספו ${rows.length} שורות${pagesTxt}. יש עוד דף?`, emptyTxt + (unsure.length ? " לא בטוח: " + unsure.join("; ") : ""));
-      return;
-    }
-    const p = Object.assign({ id: uidGen() }, newProject());
-    p.name = "מצילום";
-    p.parts = rows.concat([emptyPart()]);
-    const mats = [...new Set(rows.map(r => r.material).filter(Boolean))];
-    if (mats.length) p.boards = mats.map(m => ({ name: m, material: m, length: 2440, width: 1220, qty: "", price: "" })).concat([emptyBoard()]);
-    projects.push(p);
-    cur = JSON.parse(JSON.stringify(p)); res = null;
-    fillEditor(); show("edit"); await saveNow();
-    // לא מחשבים מיד: קודם שואלים אם יש עוד דף
-    askMore(`נקראו ${rows.length} שורות${pagesTxt}. יש עוד דף?`, emptyTxt +
-      (mats.length ? " לוחות לפי החומרים שבדף, 2440×1220: בדוק את המידות." : "") + (unsure.length ? " לא בטוח: " + unsure.join("; ") + "." : ""));
-  } catch (e) {
-    $("busy").hidden = true;
-    toast(photoErr(e));
+async function photoSampler() {
+  const sample = WEB ? webSample : window.claude && window.claude.use ? await window.claude.use("sample") : null;
+  const lim = sample ? await sample.limits().catch(() => null) : null;
+  if (!sample || !lim || !lim.images) throw { code: "images_unavailable" };
+  return { sample, max: lim.images.maxCount || 1 };
+}
+// צילום רציף: כל דף שמצלמים נכנס למגש ונקרא ברקע (אחד אחרי השני), בסוף כל הדפים מתאחדים לטבלה אחת
+let shots = [], shotAdd = false, shotChain = Promise.resolve(), shotSeq = 0;
+function addShots(files, add) {
+  files = [...(files || [])].filter(f => f && (!f.type || /^image\//.test(f.type))); if (!files.length) return;
+  if ($("shots").hidden) { shots = []; shotAdd = !!(add && cur); }
+  $("shots").hidden = false;
+  for (const file of files) {
+    const s = { id: ++shotSeq, file, url: "", st: "wait", rows: [], unsure: [] };
+    shots.push(s);
+    shotThumb(file).then(u => { if (s.removed) { if (u) URL.revokeObjectURL(u); return; } s.url = u; renderShots(); });
+    shotChain = shotChain.then(() => readShot(s));
   }
+  renderShots();
 }
-function askMore(title, note) {
-  $("morePagesText").textContent = title; $("morePagesNote").textContent = (note || "").trim();
-  $("morePages").hidden = false; window.scrollTo(0, 0);
+async function readShot(s) {
+  if (s.removed || s.st === "ok" || s.st === "empty") return;
+  s.st = "read"; renderShots();
+  try {
+    const { sample, max } = await photoSampler();
+    const images = await prepPhoto(s.file, max);
+    const data = await sample.json(PHOTO_PROMPT, { images, modelTier: "complex" });
+    s.rows = photoRows(data);
+    s.unsure = (data && Array.isArray(data.unsure) ? data.unsure : []).map(String).filter(Boolean);
+    s.st = s.rows.length ? "ok" : "empty";
+  } catch (e) { s.st = "err"; s.err = photoErr(e); }
+  renderShots();
 }
-$("moreDone").onclick = () => { $("morePages").hidden = true; $("goBtn").click(); };
-$("goBtn").addEventListener("click", () => { $("morePages").hidden = true; });
-for (const [id, add] of [["moreCam", true], ["morePick", true], ["camFile", false], ["camPick", false], ["camAdd", true], ["camAdd2", true]])
-  $(id).onchange = e => { const f = [...e.target.files]; e.target.value = ""; photoParts(f, add); };
+// תמונה קטנה למגש, כדי לא להחזיק תמונות טלפון מלאות בזיכרון
+async function shotThumb(file) {
+  try {
+    const b0 = await createImageBitmap(file); const k = 240 / Math.max(b0.width, b0.height); b0.close && b0.close();
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image", resizeWidth: Math.max(1, Math.round(b0.width * k)), resizeHeight: Math.max(1, Math.round(b0.height * k)) });
+    const c = document.createElement("canvas"); c.width = bmp.width; c.height = bmp.height; c.getContext("2d").drawImage(bmp, 0, 0); bmp.close && bmp.close();
+    const blob = await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.8));
+    return blob ? URL.createObjectURL(blob) : "";
+  } catch (e) { return ""; }
+}
+function renderShots() {
+  const live = shots.filter(s => !s.removed);
+  const reading = live.filter(s => s.st === "wait" || s.st === "read").length;
+  const nRows = live.reduce((t, s) => t + s.rows.length, 0);
+  $("shotTitle").textContent = `צילום רציף: ${live.length} ${live.length === 1 ? "דף" : "דפים"}` + (nRows ? ` · ${nRows} שורות` : "");
+  $("shotDone").textContent = shotAdd ? "✓ סיים והוסף לטבלה" : "✓ סיים ואחד לטבלה";
+  $("shotDone").disabled = !live.length;
+  const list = $("shotList"); list.innerHTML = "";
+  live.forEach((s, i) => {
+    const d = document.createElement("div");
+    d.className = "shot " + (s.st === "err" || s.st === "empty" ? "err" : s.st === "ok" ? "ok" : "");
+    const img = document.createElement("img"); if (s.url) img.src = s.url; img.alt = `דף ${i + 1}`;
+    const x = document.createElement("button"); x.className = "x"; x.textContent = "×"; x.title = "הסר את הדף"; x.setAttribute("aria-label", `הסר את דף ${i + 1}`);
+    x.onclick = () => { s.removed = true; if (s.url) URL.revokeObjectURL(s.url); s.file = null; renderShots(); };
+    const t = document.createElement("div");
+    t.textContent = `דף ${i + 1}: ` + ({ wait: "ממתין…", read: "⏳ קורא…", ok: `✓ ${s.rows.length} שורות`, empty: "⚠ אין מידות", err: "✗ לא נקרא" })[s.st];
+    if (s.st === "err") t.title = s.err;
+    d.append(x, img, t);
+    if (s.st === "err" || s.st === "empty") {
+      const r = document.createElement("button"); r.className = "re"; r.textContent = "↻ שוב";
+      r.onclick = () => { s.st = "wait"; renderShots(); shotChain = shotChain.then(() => readShot(s)); };
+      d.append(r);
+    }
+    list.append(d);
+  });
+  const errs = live.filter(s => s.st === "err");
+  $("shotNote").textContent = errs.length ? errs[errs.length - 1].err
+    : reading ? "כל דף נקרא ברקע בזמן שאתה מצלם את הבא. בסוף כל הדפים מתאחדים לטבלה אחת."
+    : live.length ? "יש עוד דף? צלם אותו. אם לא, לחץ סיים." : "";
+  if (live.length > (+list.dataset.n || 0) && list.lastChild) list.lastChild.scrollIntoView({ inline: "end", block: "nearest" });
+  list.dataset.n = live.length;
+}
+function closeShots() { for (const s of shots) { s.removed = true; if (s.url) URL.revokeObjectURL(s.url); } shots = []; $("shots").hidden = true; }
+async function finishShots() {
+  if (shots.some(s => !s.removed && (s.st === "wait" || s.st === "read"))) {
+    $("busy").hidden = false; $("busyText").textContent = "מסיים לקרוא את הדפים…";
+    let last = null;
+    while (last !== shotChain) { last = shotChain; await last; }   // גם דפים שנוספו בינתיים
+    $("busy").hidden = true;
+  }
+  const live = shots.filter(s => !s.removed);
+  const multi = live.length > 1;
+  const rows = [].concat(...live.map(s => s.rows));
+  const unsure = [].concat(...live.map((s, i) => s.unsure.map(t => multi ? `דף ${i + 1}: ${t}` : t))).slice(0, 6);
+  const bad = live.map((s, i) => s.st === "err" || s.st === "empty" ? i + 1 : 0).filter(Boolean);
+  if (!rows.length) { renderShots(); toast(live.some(s => s.st === "err") ? live.find(s => s.st === "err").err : "לא מצאתי בדפים שורות עם אורך ורוחב. נסה צילום ברור יותר."); return; }
+  const add = shotAdd;
+  closeShots();
+  await applyPhotoRows(rows, unsure, live.length, bad, add);
+}
+$("shotDone").onclick = finishShots;
+$("shotCancel").onclick = closeShots;
+for (const id of ["shotCam", "shotPick"]) $(id).onchange = e => { const f = [...e.target.files]; e.target.value = ""; addShots(f, shotAdd); };
+
+async function applyPhotoRows(rows, unsure, pages, bad, addToCur) {
+  const pagesTxt = pages > 1 ? ` מ-${pages} דפים` : "";
+  const emptyTxt = bad.length ? ` ${bad.length > 1 ? "דפים" : "דף"} ${bad.join(", ")} לא נקרא, ולא נכנס.` : "";
+  if (addToCur && cur) {
+    const blank = r => !String(r.length).trim() && !String(r.width).trim() && !String(r.name).trim();
+    cur.parts = cur.parts.filter(r => !blank(r)).concat(rows, [emptyPart()]);
+    renderTable("tParts", PART_COLS, cur.parts); touch(); await saveNow();
+    toast(`נוספו ${rows.length} שורות${pagesTxt} לאותו פרויקט.${emptyTxt} בדוק אותן ולחץ "חשב שוב".` + (unsure.length ? " לא בטוח: " + unsure.join("; ") : ""));
+    return;
+  }
+  const p = Object.assign({ id: uidGen() }, newProject());
+  p.name = "מצילום";
+  p.parts = rows.concat([emptyPart()]);
+  const mats = [...new Set(rows.map(r => r.material).filter(Boolean))];
+  if (mats.length) p.boards = mats.map(m => ({ name: m, material: m, length: 2440, width: 1220, qty: "", price: "" })).concat([emptyBoard()]);
+  projects.push(p);
+  cur = JSON.parse(JSON.stringify(p)); res = null;
+  fillEditor(); show("edit"); await saveNow();
+  photoWarn = { id: cur.id, text: `נקראו ${rows.length} שורות${pagesTxt}.${emptyTxt} בדוק אותן ב"חזרה לטבלאות". שכחת דף? "חזרה לטבלאות" ← "📷 צלם עוד דף", והוא יתאחד לאותו פרויקט.` +
+    (mats.length ? " לוחות לפי החומרים שבדף, 2440×1220: בדוק את המידות." : "") + (unsure.length ? " לא בטוח: " + unsure.join("; ") + "." : "") };
+  $("goBtn").click();
+}
+for (const [id, add] of [["camFile", false], ["camPick", false], ["camAdd", true], ["camAdd2", true]])
+  $(id).onchange = e => { const f = [...e.target.files]; e.target.value = ""; addShots(f, add); };
 // ---------------------------------------------------------------------------
 // מלאי שאריות: מסך נפרד. שימוש בשאריות - רק כשמסמנים בהרצה. עדכון המלאי - רק כשלוחצים "חתכתי"
 // ---------------------------------------------------------------------------
