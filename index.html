@@ -288,8 +288,8 @@ table.grid .star.on { color: var(--accent); border-color: var(--accent); }
     <div class="row" id="photoRow">
       <span class="btn filebtn primary">📷 צלם רשימת חלקים
         <input type="file" id="camFile" accept="image/*" capture="environment" aria-label="צלם רשימת חלקים"></span>
-      <span class="btn filebtn">🖼️ תמונה מהגלריה
-        <input type="file" id="camPick" accept="image/*" aria-label="בחר תמונה מהגלריה"></span>
+      <span class="btn filebtn">🖼️ תמונות מהגלריה (אפשר כמה דפים)
+        <input type="file" id="camPick" accept="image/*" multiple aria-label="בחר תמונות מהגלריה"></span>
       <span class="muted" style="font-size:14px">מצלמים דף בכתב יד, והפריסה מחושבת מיד</span>
     </div>
     <textarea id="pasteNew" rows="3" placeholder="📋 העתק את טבלת החלקים מגוגל שיטס או מאקסל, ולחץ כאן לחיצה ארוכה ← הדבק. ייפתח פרויקט חדש."></textarea>
@@ -311,8 +311,9 @@ table.grid .star.on { color: var(--accent); border-color: var(--accent); }
       <div class="card">
         <div class="thead"><h2>חלקים</h2><span class="hint">אפשר להעתיק שורות מגוגל שיטס או מאקסל ולהדביק כאן</span></div>
         <div class="tscroll"><table class="grid" id="tParts"></table></div>
-        <div class="row" style="margin-top:8px"><button id="addPart">+ שורה</button><button id="rotAll">↻ סיבוב מותר לכולם</button><span class="btn filebtn" id="photoAddBtn">📷 הוסף מצילום
-          <input type="file" id="camAdd" accept="image/*" capture="environment" aria-label="הוסף חלקים מצילום"></span><span class="sum" id="partsSum"></span></div>
+        <div class="row" style="margin-top:8px"><button id="addPart">+ שורה</button><button id="rotAll">↻ סיבוב מותר לכולם</button><span class="btn filebtn" id="photoAddBtn">📷 צלם עוד דף
+          <input type="file" id="camAdd" accept="image/*" capture="environment" aria-label="צלם עוד דף"></span><span class="btn filebtn" id="photoAdd2Btn">🖼️ עוד דפים מהגלריה
+          <input type="file" id="camAdd2" accept="image/*" multiple aria-label="עוד דפים מהגלריה"></span><span class="sum" id="partsSum"></span></div>
       </div>
       <div class="card">
         <div class="thead"><h2>לוחות</h2><span class="hint">כמות ריקה = כמה שצריך</span></div>
@@ -4124,25 +4125,36 @@ function photoErr(e) {
   if (c === "images_unavailable" || c === "sampling_disabled") return "קריאת תמונות לא זמינה כאן. פתח את האפליקציה מהקישור שלה בכרום.";
   return "הקריאה לא הצליחה. בדוק את החיבור ונסה שוב" + (c ? ` (קוד: ${c})` : "") + ".";
 }
-async function photoParts(file, addToCur) {
-  if (!file) return;
+async function photoParts(files, addToCur) {
+  files = [...(files || [])]; if (!files.length) return;
   $("busy").hidden = false; $("busyText").textContent = "מכין את התמונה…";
   try {
     const sample = window.claude && window.claude.use ? await window.claude.use("sample") : null;
     const lim = sample ? await sample.limits().catch(() => null) : null;
     if (!sample || !lim || !lim.images) throw { code: "images_unavailable" };
-    const images = await prepPhoto(file, lim.images.maxCount || 1);
-    $("busyText").textContent = "קורא את הדף… זה לוקח עד דקה";
-    const data = await sample.json(PHOTO_PROMPT, { images, modelTier: "complex" });
-    const rows = photoRows(data);
+    // כמה דפים: כל דף נקרא בנפרד, והשורות מתאחדות לרשימה אחת
+    let rows = [], unsure = [], emptyPages = 0;
+    for (let i = 0; i < files.length; i++) {
+      const pg = files.length > 1 ? ` דף ${i + 1} מתוך ${files.length}` : "";
+      $("busyText").textContent = "מכין את התמונה…" + pg;
+      const images = await prepPhoto(files[i], lim.images.maxCount || 1);
+      $("busyText").textContent = "קורא את הדף…" + pg + " (עד דקה לדף)";
+      const data = await sample.json(PHOTO_PROMPT, { images, modelTier: "complex" });
+      const got = photoRows(data);
+      if (!got.length) emptyPages++;
+      rows = rows.concat(got);
+      unsure = unsure.concat((data && Array.isArray(data.unsure) ? data.unsure : []).map(String).filter(Boolean).map(t => files.length > 1 ? `דף ${i + 1}: ${t}` : t));
+    }
+    unsure = unsure.slice(0, 6);
     if (!rows.length) { $("busy").hidden = true; toast("לא מצאתי בתמונה שורות עם אורך ורוחב. נסה צילום ברור יותר."); return; }
-    const unsure = (data && Array.isArray(data.unsure) ? data.unsure : []).map(String).filter(Boolean).slice(0, 4);
+    const pagesTxt = files.length > 1 ? ` מ-${files.length} דפים` : "";
+    const emptyTxt = emptyPages ? ` ב-${emptyPages} דפים לא מצאתי מידות.` : "";
     $("busy").hidden = true;
     if (addToCur && cur) {
       const blank = r => !String(r.length).trim() && !String(r.width).trim() && !String(r.name).trim();
       cur.parts = cur.parts.filter(r => !blank(r)).concat(rows, [emptyPart()]);
       renderTable("tParts", PART_COLS, cur.parts); touch(); await saveNow();
-      toast(`נוספו ${rows.length} שורות מהצילום. בדוק אותן ולחץ "חשב שוב".` + (unsure.length ? " לא בטוח: " + unsure.join("; ") : ""));
+      toast(`נוספו ${rows.length} שורות${pagesTxt} לאותו פרויקט.${emptyTxt} בדוק אותן ולחץ "חשב שוב".` + (unsure.length ? " לא בטוח: " + unsure.join("; ") : ""));
       return;
     }
     const p = Object.assign({ id: uidGen() }, newProject());
@@ -4153,7 +4165,7 @@ async function photoParts(file, addToCur) {
     projects.push(p);
     cur = JSON.parse(JSON.stringify(p)); res = null;
     fillEditor(); show("edit"); await saveNow();
-    photoWarn = { id: cur.id, text: `נקראו ${rows.length} שורות מהצילום. בדוק אותן ב"חזרה לטבלאות".` +
+    photoWarn = { id: cur.id, text: `נקראו ${rows.length} שורות${pagesTxt}.${emptyTxt} בדוק אותן ב"חזרה לטבלאות". יש עוד דף? "חזרה לטבלאות" ← "📷 צלם עוד דף", והוא יתאחד לאותו פרויקט.` +
       (mats.length ? " לוחות לפי החומרים שבדף, 2440×1220: בדוק את המידות." : "") + (unsure.length ? " לא בטוח: " + unsure.join("; ") + "." : "") };
     $("goBtn").click();
   } catch (e) {
@@ -4161,8 +4173,8 @@ async function photoParts(file, addToCur) {
     toast(photoErr(e));
   }
 }
-for (const [id, add] of [["camFile", false], ["camPick", false], ["camAdd", true]])
-  $(id).onchange = e => { const f = e.target.files[0]; e.target.value = ""; photoParts(f, add); };
+for (const [id, add] of [["camFile", false], ["camPick", false], ["camAdd", true], ["camAdd2", true]])
+  $(id).onchange = e => { const f = [...e.target.files]; e.target.value = ""; photoParts(f, add); };
 // ---------------------------------------------------------------------------
 // מלאי שאריות: מסך נפרד. שימוש בשאריות - רק כשמסמנים בהרצה. עדכון המלאי - רק כשלוחצים "חתכתי"
 // ---------------------------------------------------------------------------
@@ -4340,7 +4352,7 @@ document.addEventListener("focusin", e => {
   }
   if (WEB && LS.get("cut-imported")) { const n = LS.get("cut-imported"); LS.del("cut-imported"); setTimeout(() => toast(`הועברו ${n} פרויקטים ונתונים מהאפליקציה הקודמת.`), 3500); }
   if (WEB && LS.get("cut-justConnected")) { LS.del("cut-justConnected"); toast("השמירה בגוגל חוברה. הפרויקטים יופיעו בכל מכשיר שחיברת."); }
-  if (WEB) { $("photoRow").hidden = true; $("photoAddBtn").hidden = true; }  // קריאת צילום עובדת רק בגרסה שבתוך Claude
+  if (WEB) { $("photoRow").hidden = true; $("photoAddBtn").hidden = true; $("photoAdd2Btn").hidden = true; }  // קריאת צילום עובדת רק בגרסה שבתוך Claude
   if (WEB) Store._onExtra = async () => { stock = await Store.getStock(); lib = await Store.getLib(); if (view === "stock") renderStock(); };
   stock = await Store.getStock();
   lib = await Store.getLib();
