@@ -288,8 +288,8 @@ table.grid .star.on { color: var(--accent); border-color: var(--accent); }
     <div class="row" id="photoRow">
       <span class="btn filebtn primary">📷 צלם רשימת חלקים
         <input type="file" id="camFile" accept="image/*" capture="environment" aria-label="צלם רשימת חלקים"></span>
-      <span class="btn filebtn">🖼️ תמונות מהגלריה (אפשר כמה דפים)
-        <input type="file" id="camPick" accept="image/*" multiple aria-label="בחר תמונות מהגלריה"></span>
+      <span class="btn filebtn">🖼️ תמונה מהגלריה
+        <input type="file" id="camPick" accept="image/*" aria-label="בחר תמונה מהגלריה"></span>
       <span class="muted" style="font-size:14px">מצלמים דף בכתב יד, והפריסה מחושבת מיד</span>
     </div>
     <textarea id="pasteNew" rows="3" placeholder="📋 העתק את טבלת החלקים מגוגל שיטס או מאקסל, ולחץ כאן לחיצה ארוכה ← הדבק. ייפתח פרויקט חדש."></textarea>
@@ -312,8 +312,8 @@ table.grid .star.on { color: var(--accent); border-color: var(--accent); }
         <div class="thead"><h2>חלקים</h2><span class="hint">אפשר להעתיק שורות מגוגל שיטס או מאקסל ולהדביק כאן</span></div>
         <div class="tscroll"><table class="grid" id="tParts"></table></div>
         <div class="row" style="margin-top:8px"><button id="addPart">+ שורה</button><button id="rotAll">↻ סיבוב מותר לכולם</button><span class="btn filebtn" id="photoAddBtn">📷 צלם עוד דף
-          <input type="file" id="camAdd" accept="image/*" capture="environment" aria-label="צלם עוד דף"></span><span class="btn filebtn" id="photoAdd2Btn">🖼️ עוד דפים מהגלריה
-          <input type="file" id="camAdd2" accept="image/*" multiple aria-label="עוד דפים מהגלריה"></span><span class="sum" id="partsSum"></span></div>
+          <input type="file" id="camAdd" accept="image/*" capture="environment" aria-label="צלם עוד דף"></span><span class="btn filebtn" id="photoAdd2Btn">🖼️ עוד דף מהגלריה
+          <input type="file" id="camAdd2" accept="image/*" aria-label="עוד דף מהגלריה"></span><span class="sum" id="partsSum"></span></div>
       </div>
       <div class="card">
         <div class="thead"><h2>לוחות</h2><span class="hint">כמות ריקה = כמה שצריך</span></div>
@@ -4094,7 +4094,10 @@ Reply with only JSON, no other text:
 
 async function prepPhoto(file, maxCount) {
   let bmp;
-  try { bmp = await createImageBitmap(file, { imageOrientation: "from-image" }); } catch (e) { bmp = await createImageBitmap(file); }
+  // מקטינים כבר בפענוח: תמונת טלפון מלאה תופסת הרבה זיכרון ויכולה להפיל את האפליקציה
+  const fit = async () => { const b0 = await createImageBitmap(file); const k = Math.min(1, 3000 / Math.max(b0.width, b0.height)); const w = Math.round(b0.width * k), h = Math.round(b0.height * k); b0.close && b0.close(); return { w, h }; };
+  try { const { w, h } = await fit(); bmp = await createImageBitmap(file, { imageOrientation: "from-image", resizeWidth: w, resizeHeight: h, resizeQuality: "high" }); }
+  catch (e) { try { bmp = await createImageBitmap(file, { imageOrientation: "from-image" }); } catch (e2) { bmp = await createImageBitmap(file); } }
   const W = bmp.width, H = bmp.height;
   const cut = (sx, sy, sw, sh, maxSide) => {
     const k = Math.min(1, maxSide / Math.max(sw, sh));
@@ -4102,13 +4105,14 @@ async function prepPhoto(file, maxCount) {
     c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k));
     const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
     g.drawImage(bmp, sx, sy, sw, sh, 0, 0, c.width, c.height);
-    return new Promise((ok, bad) => c.toBlob(b => b ? ok(b) : bad(new Error("image")), "image/jpeg", 0.9));
+    return new Promise((ok, bad) => c.toBlob(b => { c.width = c.height = 0; b ? ok(b) : bad(new Error("image")); }, "image/jpeg", 0.9));
   };
   const out = [await cut(0, 0, W, H, 2200)];
   if (maxCount >= 5) {
     const tw = W * 0.62, th = H * 0.62;
     for (const [x, y] of [[W - tw, 0], [0, 0], [W - tw, H - th], [0, H - th]]) out.push(await cut(x, y, tw, th, 1800));
   }
+  if (bmp.close) bmp.close();
   return out;
 }
 function photoRows(data) {
