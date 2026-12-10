@@ -3839,6 +3839,22 @@ function layoutData(key) {
   };
 }
 let layoutApi = null;
+// בדיקה אחרי כל חישוב: כל חלק בקבוצה צמוד לחלק אחר מאותה קבוצה, באותו קו ובאותה מידה משותפת (רצועה רציפה)
+function groupCheck(parts, kerf) {
+  const bad = new Set(), by = new Map();
+  for (const p of parts) if (p.g && p.board != null) { const k = p.board + "|" + p.g; if (!by.has(k)) by.set(k, []); by.get(k).push(p); }
+  const near = (a, b) => Math.abs(a - b) <= kerf + 0.6;
+  for (const [k, ps] of by) {
+    if (ps.length < 2) continue;
+    for (const p of ps) {
+      const ok = ps.some(q => q !== p && (
+        (Math.abs(q.y - p.y) < 0.6 && Math.abs(q.dy - p.dy) < 0.6 && (near(q.x, p.x + p.dx) || near(p.x, q.x + q.dx))) ||
+        (Math.abs(q.x - p.x) < 0.6 && Math.abs(q.dx - p.dx) < 0.6 && (near(q.y, p.y + p.dy) || near(p.y, q.y + q.dy)))));
+      if (!ok) bad.add(p.g);
+    }
+  }
+  return [...bad];
+}
 function showLayout(key) {
   if (mountLayout.cleanup) mountLayout.cleanup();
   res.cur = key;
@@ -3846,6 +3862,8 @@ function showLayout(key) {
   $("layTitle").textContent = projTitle(cur);
   $("layNote").textContent = res.hash === inputHash(cur) ? "" : "שינית את הטבלאות אחרי החישוב. לחץ 'חזרה לטבלאות' ואז 'חשב שוב'.";
   if (photoWarn && photoWarn.id === cur.id) $("layNote").textContent = (photoWarn.text + " " + $("layNote").textContent).trim();
+  const gbad = groupCheck(res.r.layouts[key].parts || [], +(cur.kerf === "" ? 4 : cur.kerf) || 0);
+  if (gbad.length) $("layNote").textContent = (`⚠ בדיקה: בקבוצה ${gbad.join(", ")} יש חלק שלא צמוד לשאר הקבוצה ברצף. בדוק לפני שחותכים. `) + $("layNote").textContent;
   $("editMode").hidden = !matchMedia("(pointer: coarse)").matches;
   $("zoomBtn").hidden = innerWidth > 720 && !APP.zoom;
   $("lay").classList.toggle("zoom", !!APP.zoom);
