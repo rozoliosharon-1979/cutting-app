@@ -724,7 +724,10 @@ function makeGroups(parts, kerf, boardTypes, trim) {
     const fits = blk => !boardTypes || typesFor(blk, boardTypes).some(bt => orientations(blk).some(([a, b]) =>
       a <= bt.length - 2 * (isOffcut(bt) ? 0 : trim) && b <= bt.width - 2 * (isOffcut(bt) ? 0 : trim)));
     let chunks, row = false;
-    if (fits(block(ms))) chunks = [ms];
+    // אותו רוחב ואורכים שונים (למשל חזיתות מגירה 178/611 × 427): החלקים אחד אחרי השני לאורך הסיבים - רצועה אחת רציפה
+    const sameW = new Set(ms.map(m => m.width)).size === 1 && new Set(ms.map(m => m.length)).size > 1;
+    if (sameW && fits(block(ms, true))) { chunks = [ms]; row = true; }
+    else if (fits(block(ms))) chunks = [ms];
     else if (fits(block(ms, true))) {
       chunks = [ms]; row = true;
       const note = `הקבוצה '${g}' (${ms.map(q => "#" + q.uid).join(", ")}) גבוהה מהלוח כשהחלקים אחד מעל השני, ` +
@@ -1680,7 +1683,10 @@ function makeGroups(parts, kerf, boardTypes, trim) {
     const fits = blk => !boardTypes || typesFor(blk, boardTypes).some(bt => orientations(blk).some(([a, b]) =>
       a <= bt.length - 2 * (isOffcut(bt) ? 0 : trim) && b <= bt.width - 2 * (isOffcut(bt) ? 0 : trim)));
     let chunks, row = false;
-    if (fits(block(ms))) chunks = [ms];
+    // אותו רוחב ואורכים שונים (למשל חזיתות מגירה 178/611 × 427): החלקים אחד אחרי השני לאורך הסיבים - רצועה אחת רציפה
+    const sameW = new Set(ms.map(m => m.width)).size === 1 && new Set(ms.map(m => m.length)).size > 1;
+    if (sameW && fits(block(ms, true))) { chunks = [ms]; row = true; }
+    else if (fits(block(ms))) chunks = [ms];
     else if (fits(block(ms, true))) {
       chunks = [ms]; row = true;
       const note = `הקבוצה '${g}' (${ms.map(q => "#" + q.uid).join(", ")}) גבוהה מהלוח כשהחלקים אחד מעל השני, ` +
