@@ -3365,6 +3365,8 @@ const PART_COLS = [
   { k: "rotate", t: "סיבוב מותר", cls: "c", type: "bool" },
   { k: "material", t: "חומר", cls: "col-mat", type: "text", list: "matList" },
   { k: "group", t: "קבוצה", cls: "col-grp", type: "text" },
+  { k: "owner", t: "שייך ל", cls: "col-grp", type: "text" },
+  { k: "note", t: "הערה", cls: "col-name", type: "text" },
 ];
 const BOARD_COLS = [
   { k: "name", t: "שם", cls: "col-name", type: "text" },
@@ -3378,14 +3380,15 @@ const BOARD_COLS = [
 const COLS = {
   name: ["שם", "תיאור", "name", "description", "id"], length: ["אורך", "length", "len", "l"], width: ["רוחב", "width", "w"],
   qty: ["כמות", "quantity", "qty", "count"], rotate: ["סיבוב מותר", "סיבוב", "מותר לסובב", "rotate", "rotation", "can rotate"],
-  group: ["קבוצה", "סט", "group", "set"], material: ["חומר", "סוג חומר", "material"], price: ["מחיר", "מחיר ללוח", "price", "cost"],
+  group: ["קבוצה", "סט", "group", "set"], owner: ["שייך ל", "שייך", "שייכות", "ארון", "יחידה", "owner", "unit", "cabinet"],
+  note: ["הערה", "הערות", "note", "notes", "remark"], material: ["חומר", "סוג חומר", "material"], price: ["מחיר", "מחיר ללוח", "price", "cost"],
 };
 let projects = [];
 let cur = null;            // הפרויקט הפתוח
 let res = null;            // תוצאת החישוב האחרונה של הפרויקט הפתוח
 let view = "list";
 const uidGen = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const emptyPart = () => ({ name: "", length: "", width: "", qty: "", rotate: true, material: "", group: "" });
+const emptyPart = () => ({ name: "", length: "", width: "", qty: "", rotate: true, material: "", group: "", owner: "", note: "" });
 const emptyBoard = () => ({ name: "", material: "", length: "", width: "", qty: "", price: "" });
 function newProject() {
   const d = new Date();
@@ -3396,7 +3399,7 @@ function newProject() {
     updated: Date.now() };
 }
 const projTitle = p => [p.name, p.client, p.date].filter(Boolean).join(" - ") || "פרויקט בלי שם";
-const inputHash = p => JSON.stringify([p.parts, p.boards, p.kerf, p.trim, p.mode]);
+const inputHash = p => JSON.stringify([p.parts.map(({ note, ...x }) => x), p.boards, p.kerf, p.trim, p.mode]);
 
 function toast(msg) {
   const t = $("appToast");
@@ -3717,7 +3720,7 @@ self.onmessage = e => {
 }
 $("goBtn").onclick = async () => {
   await saveNow();
-  const job = { parts: cur.parts, boards: cur.boards, kerf: cur.kerf === "" ? 4 : cur.kerf, trim: cur.trim === "" ? 10 : cur.trim,
+  const job = { parts: cur.parts.map(x => String(x.owner ?? "").trim() ? Object.assign({}, x, { name: [String(x.name ?? "").trim(), String(x.owner).trim()].filter(Boolean).join(" · ") }) : x), boards: cur.boards, kerf: cur.kerf === "" ? 4 : cur.kerf, trim: cur.trim === "" ? 10 : cur.trim,
     time: cur.time || 15, mode: cur.mode || "auto",
     stock: $("useStock").checked ? stockFor(cur.id) : [] };
   $("useStock").checked = false;          // אישור לשאריות - בכל הרצה מחדש
@@ -4116,8 +4119,21 @@ function photoRows(data) {
     .filter(r => r.length && r.width);
 }
 const isYesTxt = v => ["כן", "yes", "y", "true", "1", "v", "✓", "x", "מותר"].includes(String(v ?? "").trim().toLowerCase());
+// באתר: הקריאה עוברת דרך קוד השמירה בגוגל, שקורא ל-Claude עם המפתח ששמור שם
+const webSample = {
+  async limits() { return Cloud.on() ? { images: { maxCount: 1 } } : null; },
+  async json(prompt, { images }) {
+    const b64 = await new Promise((ok, bad) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(",")[1]); fr.onerror = bad; fr.readAsDataURL(images[0]); });
+    let r;
+    try { r = await Cloud.post({ op: "read", img: b64, type: "image/jpeg" }); }
+    catch (e) { throw { code: /nokey/.test(e && e.message) ? "nokey" : /unknown|op/.test(e && e.message) ? "oldscript" : "web_read" }; }
+    return { parts: (r.parts || []).map(x => Object.assign({}, x, { name: (x.doubt ? "⚠ " : "") + (x.name || "") })), unsure: r.note ? [r.note] : [] };
+  },
+};
 function photoErr(e) {
   const c = e && e.code;
+  if (c === "nokey" || c === "oldscript") return "קריאת צילומים באתר עוד לא הופעלה: צריך לעדכן את הקוד בגוגל ולהוסיף לו מפתח Claude (ההוראות בשיחה).";
+  if (c === "web_read") return "לא הצלחתי לקרוא את הצילום. בדוק את החיבור לאינטרנט ונסה שוב.";
   if (c === "not_granted") return "צריך לאשר ל-Claude לקרוא את התמונה. נסה שוב ולחץ 'אישור'.";
   if (c === "rate_limited") return "יותר מדי קריאות ברצף. נסה שוב בעוד דקה.";
   if (c === "invalid_json" || c === "empty_completion" || c === "refused") return "לא הצלחתי לקרוא את הדף. נסה צילום ישר וברור יותר, עם אור טוב.";
@@ -4129,7 +4145,7 @@ async function photoParts(files, addToCur) {
   files = [...(files || [])]; if (!files.length) return;
   $("busy").hidden = false; $("busyText").textContent = "מכין את התמונה…";
   try {
-    const sample = window.claude && window.claude.use ? await window.claude.use("sample") : null;
+    const sample = WEB ? webSample : window.claude && window.claude.use ? await window.claude.use("sample") : null;
     const lim = sample ? await sample.limits().catch(() => null) : null;
     if (!sample || !lim || !lim.images) throw { code: "images_unavailable" };
     // כמה דפים: כל דף נקרא בנפרד, והשורות מתאחדות לרשימה אחת
@@ -4352,7 +4368,7 @@ document.addEventListener("focusin", e => {
   }
   if (WEB && LS.get("cut-imported")) { const n = LS.get("cut-imported"); LS.del("cut-imported"); setTimeout(() => toast(`הועברו ${n} פרויקטים ונתונים מהאפליקציה הקודמת.`), 3500); }
   if (WEB && LS.get("cut-justConnected")) { LS.del("cut-justConnected"); toast("השמירה בגוגל חוברה. הפרויקטים יופיעו בכל מכשיר שחיברת."); }
-  if (WEB) { $("photoRow").hidden = true; $("photoAddBtn").hidden = true; $("photoAdd2Btn").hidden = true; }  // קריאת צילום עובדת רק בגרסה שבתוך Claude
+  if (WEB && !Cloud.on()) { $("photoRow").hidden = true; $("photoAddBtn").hidden = true; $("photoAdd2Btn").hidden = true; }  // באתר: צילום רק כשמחוברים לגוגל
   if (WEB) Store._onExtra = async () => { stock = await Store.getStock(); lib = await Store.getLib(); if (view === "stock") renderStock(); };
   stock = await Store.getStock();
   lib = await Store.getLib();
