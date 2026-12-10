@@ -151,6 +151,7 @@ table.grid .star.on { color: var(--accent); border-color: var(--accent); }
 #lay { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
 #appToast { position: fixed; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); z-index: 30;
   background: #222; color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 15px; max-width: calc(100% - 32px); text-align: center; }
+[hidden] { display: none !important; }
 #busy { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.45); display: grid; place-items: center; color: #fff; font-size: 18px; }
 #busy div { background: #222; padding: 16px 22px; border-radius: 10px; }
 #pdfStage { position: fixed; left: -99999px; top: 0; width: 1200px; }
@@ -306,6 +307,17 @@ table.grid .star.on { color: var(--accent); border-color: var(--accent); }
           <label class="f">שם פרויקט<input id="fName" type="text" autocomplete="off" placeholder="למשל: מטבח"></label>
           <label class="f">לקוח<input id="fClient" type="text" autocomplete="off" placeholder="למשל: איסטומין"></label>
           <label class="f">תאריך<input id="fDate" type="text" autocomplete="off" placeholder="26-10-26"></label>
+        </div>
+      </div>
+      <div class="card" id="morePages" hidden style="border:2px solid var(--accent)">
+        <h2 id="morePagesText" style="margin:0 0 6px">יש עוד דף?</h2>
+        <p class="muted" id="morePagesNote" style="margin:0 0 10px;font-size:14px"></p>
+        <div class="row">
+          <span class="btn filebtn primary">📷 צלם עוד דף
+            <input type="file" id="moreCam" accept="image/*" capture="environment" aria-label="צלם עוד דף"></span>
+          <span class="btn filebtn">🖼️ עוד דף מהגלריה
+            <input type="file" id="morePick" accept="image/*" aria-label="עוד דף מהגלריה"></span>
+          <button id="moreDone">זה הכל, חשב פריסה</button>
         </div>
       </div>
       <div class="card">
@@ -3408,6 +3420,7 @@ function toast(msg) {
 }
 function show(v) {
   view = v;
+  if (v === "list" && $("morePages")) $("morePages").hidden = true;
   for (const id of ["vList", "vEdit", "vRun", "vLay", "vStock"]) $(id).hidden = id !== "v" + v[0].toUpperCase() + v.slice(1);
   $("goBar").hidden = v !== "edit";
   $("toList").hidden = v === "list";
@@ -4174,7 +4187,7 @@ async function photoParts(files, addToCur) {
       const blank = r => !String(r.length).trim() && !String(r.width).trim() && !String(r.name).trim();
       cur.parts = cur.parts.filter(r => !blank(r)).concat(rows, [emptyPart()]);
       renderTable("tParts", PART_COLS, cur.parts); touch(); await saveNow();
-      toast(`נוספו ${rows.length} שורות${pagesTxt} לאותו פרויקט.${emptyTxt} בדוק אותן ולחץ "חשב שוב".` + (unsure.length ? " לא בטוח: " + unsure.join("; ") : ""));
+      askMore(`נוספו ${rows.length} שורות${pagesTxt}. יש עוד דף?`, emptyTxt + (unsure.length ? " לא בטוח: " + unsure.join("; ") : ""));
       return;
     }
     const p = Object.assign({ id: uidGen() }, newProject());
@@ -4185,15 +4198,21 @@ async function photoParts(files, addToCur) {
     projects.push(p);
     cur = JSON.parse(JSON.stringify(p)); res = null;
     fillEditor(); show("edit"); await saveNow();
-    photoWarn = { id: cur.id, text: `נקראו ${rows.length} שורות${pagesTxt}.${emptyTxt} בדוק אותן ב"חזרה לטבלאות". יש עוד דף? "חזרה לטבלאות" ← "📷 צלם עוד דף", והוא יתאחד לאותו פרויקט.` +
-      (mats.length ? " לוחות לפי החומרים שבדף, 2440×1220: בדוק את המידות." : "") + (unsure.length ? " לא בטוח: " + unsure.join("; ") + "." : "") };
-    $("goBtn").click();
+    // לא מחשבים מיד: קודם שואלים אם יש עוד דף
+    askMore(`נקראו ${rows.length} שורות${pagesTxt}. יש עוד דף?`, emptyTxt +
+      (mats.length ? " לוחות לפי החומרים שבדף, 2440×1220: בדוק את המידות." : "") + (unsure.length ? " לא בטוח: " + unsure.join("; ") + "." : ""));
   } catch (e) {
     $("busy").hidden = true;
     toast(photoErr(e));
   }
 }
-for (const [id, add] of [["camFile", false], ["camPick", false], ["camAdd", true], ["camAdd2", true]])
+function askMore(title, note) {
+  $("morePagesText").textContent = title; $("morePagesNote").textContent = (note || "").trim();
+  $("morePages").hidden = false; window.scrollTo(0, 0);
+}
+$("moreDone").onclick = () => { $("morePages").hidden = true; $("goBtn").click(); };
+$("goBtn").addEventListener("click", () => { $("morePages").hidden = true; });
+for (const [id, add] of [["moreCam", true], ["morePick", true], ["camFile", false], ["camPick", false], ["camAdd", true], ["camAdd2", true]])
   $(id).onchange = e => { const f = [...e.target.files]; e.target.value = ""; photoParts(f, add); };
 // ---------------------------------------------------------------------------
 // מלאי שאריות: מסך נפרד. שימוש בשאריות - רק כשמסמנים בהרצה. עדכון המלאי - רק כשלוחצים "חתכתי"
