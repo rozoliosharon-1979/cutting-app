@@ -721,7 +721,9 @@ function makeGroups(parts, kerf, boardTypes, trim) {
       return Part({ uid: 0, name: `קבוצה ${g}`, length: L, width: W, can_rotate: chunk.every(m => m.can_rotate),
         material: chunk[0].material, group: g, gset: k, members: chunk.slice(), row });
     };
-    const fits = blk => !boardTypes || typesFor(blk, boardTypes).some(bt => orientations(blk).some(([a, b]) =>
+    // חלק בלי חומר כשיש כמה סוגי לוחות (למשל שאריות שנרשמו בטבלת הלוחות): כל לוח בעבודה מתאים, כמו בחישוב עצמו
+    const poolFor = blk => { const t = typesFor(blk, boardTypes); return t.length || blk.material ? t : boardTypes; };
+    const fits = blk => !boardTypes || poolFor(blk).some(bt => orientations(blk).some(([a, b]) =>
       a <= bt.length - 2 * (isOffcut(bt) ? 0 : trim) && b <= bt.width - 2 * (isOffcut(bt) ? 0 : trim)));
     let chunks, row = false;
     // אותו רוחב ואורכים שונים (למשל חזיתות מגירה 178/611 × 427): החלקים אחד אחרי השני לאורך הסיבים - רצועה אחת רציפה
@@ -1680,7 +1682,9 @@ function makeGroups(parts, kerf, boardTypes, trim) {
       return Part({ uid: 0, name: `קבוצה ${g}`, length: L, width: W, can_rotate: chunk.every(m => m.can_rotate),
         material: chunk[0].material, group: g, gset: k, members: chunk.slice(), row });
     };
-    const fits = blk => !boardTypes || typesFor(blk, boardTypes).some(bt => orientations(blk).some(([a, b]) =>
+    // חלק בלי חומר כשיש כמה סוגי לוחות (למשל שאריות שנרשמו בטבלת הלוחות): כל לוח בעבודה מתאים, כמו בחישוב עצמו
+    const poolFor = blk => { const t = typesFor(blk, boardTypes); return t.length || blk.material ? t : boardTypes; };
+    const fits = blk => !boardTypes || poolFor(blk).some(bt => orientations(blk).some(([a, b]) =>
       a <= bt.length - 2 * (isOffcut(bt) ? 0 : trim) && b <= bt.width - 2 * (isOffcut(bt) ? 0 : trim)));
     let chunks, row = false;
     // אותו רוחב ואורכים שונים (למשל חזיתות מגירה 178/611 × 427): החלקים אחד אחרי השני לאורך הסיבים - רצועה אחת רציפה
