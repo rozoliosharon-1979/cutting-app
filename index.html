@@ -604,7 +604,7 @@ function pickKey(board, rest) {
 function solutionKey(boards, unplaced) {
   const nw = boards.filter(b => !isOffcut(b.btype));
   return [unplaced.length, Math.round(sum(nw, b => bcost(b.btype)) * 1e6) / 1e6, sum(nw, boardArea), nw.length,
-    sum(boards.filter(b => isOffcut(b.btype)), boardArea), -sum(boards, b => util(b) ** 2)];
+    -sum(boards.filter(b => isOffcut(b.btype)), usedArea), -sum(boards, b => util(b) ** 2)];   // אותם לוחות חדשים: עדיף להשתמש בשאריות מהמלאי
 }
 function run(boardTypes, parts, kerf, trim, rng, nRandom) {
   let remaining = parts.slice();
@@ -1042,6 +1042,7 @@ function moreAlts(board, kerf, trim, rng, deadline) {
 function easyKey(boards, unplaced, kerf) {
   const nw = boards.filter(b => !isOffcut(b.btype));
   return [unplaced.length, Math.round(sum(nw, b => bcost(b.btype)) * 1e6) / 1e6, nw.length,
+    -Math.round(sum(boards.filter(b => isOffcut(b.btype)), usedArea) / 1e4),     // שאריות מהמלאי קודם
     sum(boards, b => turns(b, kerf)), -sum(boards, b => util(b) ** 2)];
 }
 function optimizeEasyGroup(boardTypes, parts, kerf, trim, timeLimit, seed, progress) {
@@ -1361,7 +1362,7 @@ function solve(project, progress) {
   // שאריות מהמלאי (רק כשאישרת בהרצה הזו): כל שארית = לוח אחד בלי עלות, מאותו חומר כמו הלוחות בעבודה
   const mats = new Set(boardTypes.map(bt => matKey(bt.material)));
   const stockTypes = (project.stock || []).filter(r => mats.has(matKey(r.material)) && +r.length > 0 && +r.width > 0)
-    .map(r => ({ name: `שארית מהמלאי #${r.id} (${r.material})`, length: +r.length, width: +r.width, qty: 1,
+    .map(r => ({ name: `שארית מהמלאי #${r.id} (${r.label || r.material})`, length: +r.length, width: +r.width, qty: 1,
       material: boardTypes.find(bt => matKey(bt.material) === matKey(r.material)).material, price: 0, stock_id: r.id }));
   boardTypes = boardTypes.concat(stockTypes);
   if (!parts.length) return { error: "אין חלקים לחתוך. מלא לפחות שורה אחת בטבלת החלקים (אורך, רוחב).", skipped };
@@ -1565,7 +1566,7 @@ function pickKey(board, rest) {
 function solutionKey(boards, unplaced) {
   const nw = boards.filter(b => !isOffcut(b.btype));
   return [unplaced.length, Math.round(sum(nw, b => bcost(b.btype)) * 1e6) / 1e6, sum(nw, boardArea), nw.length,
-    sum(boards.filter(b => isOffcut(b.btype)), boardArea), -sum(boards, b => util(b) ** 2)];
+    -sum(boards.filter(b => isOffcut(b.btype)), usedArea), -sum(boards, b => util(b) ** 2)];   // אותם לוחות חדשים: עדיף להשתמש בשאריות מהמלאי
 }
 function run(boardTypes, parts, kerf, trim, rng, nRandom) {
   let remaining = parts.slice();
@@ -2003,6 +2004,7 @@ function moreAlts(board, kerf, trim, rng, deadline) {
 function easyKey(boards, unplaced, kerf) {
   const nw = boards.filter(b => !isOffcut(b.btype));
   return [unplaced.length, Math.round(sum(nw, b => bcost(b.btype)) * 1e6) / 1e6, nw.length,
+    -Math.round(sum(boards.filter(b => isOffcut(b.btype)), usedArea) / 1e4),     // שאריות מהמלאי קודם
     sum(boards, b => turns(b, kerf)), -sum(boards, b => util(b) ** 2)];
 }
 function optimizeEasyGroup(boardTypes, parts, kerf, trim, timeLimit, seed, progress) {
@@ -2322,7 +2324,7 @@ function solve(project, progress) {
   // שאריות מהמלאי (רק כשאישרת בהרצה הזו): כל שארית = לוח אחד בלי עלות, מאותו חומר כמו הלוחות בעבודה
   const mats = new Set(boardTypes.map(bt => matKey(bt.material)));
   const stockTypes = (project.stock || []).filter(r => mats.has(matKey(r.material)) && +r.length > 0 && +r.width > 0)
-    .map(r => ({ name: `שארית מהמלאי #${r.id} (${r.material})`, length: +r.length, width: +r.width, qty: 1,
+    .map(r => ({ name: `שארית מהמלאי #${r.id} (${r.label || r.material})`, length: +r.length, width: +r.width, qty: 1,
       material: boardTypes.find(bt => matKey(bt.material) === matKey(r.material)).material, price: 0, stock_id: r.id }));
   boardTypes = boardTypes.concat(stockTypes);
   if (!parts.length) return { error: "אין חלקים לחתוך. מלא לפחות שורה אחת בטבלת החלקים (אורך, רוחב).", skipped };
@@ -3710,9 +3712,7 @@ function updateGo() {
     ? `שים לב: שוליים לניקוי ${cur.trim} מ"מ מכל צד. בדרך כלל זה 10. אפשר לתקן ב"הגדרות חיתוך".`
     : `זמן חיפוש: ${cur.time || 15} שניות`;
   $("goNote").style.color = +cur.trim > 50 ? "var(--bad)" : "";
-  const mk = m => String(m || "").toLowerCase().replace(/מ"מ|מ''מ|mm|[\s\-_"'״׳.]/g, "");
-  const mats = new Set(cur.boards.map(b => mk(b.material || b.name)).filter(Boolean));
-  const n = stockFor(cur.id).filter(r => mats.has(mk(r.material))).length;
+  const n = stockForJob(cur.id, cur.boards).length;
   $("useStockWrap").hidden = !n;
   $("useStockText").textContent = `להשתמש בשאריות מהמלאי (${n} מתאימות)`;
 }
@@ -3782,7 +3782,7 @@ $("goBtn").onclick = async () => {
   await saveNow();
   const job = { parts: cur.parts.map(x => String(x.owner ?? "").trim() ? Object.assign({}, x, { name: [String(x.name ?? "").trim(), String(x.owner).trim()].filter(Boolean).join(" · ") }) : x), boards: cur.boards, kerf: cur.kerf === "" ? 4 : cur.kerf, trim: cur.trim === "" ? 10 : cur.trim,
     time: cur.time || 15, mode: cur.mode || "auto",
-    stock: $("useStock").checked ? stockFor(cur.id) : [] };
+    stock: $("useStock").checked ? stockForJob(cur.id, cur.boards) : [] };
   $("useStock").checked = false;          // אישור לשאריות - בכל הרצה מחדש
   show("run");
   $("runBar").style.width = "0%";
@@ -3867,6 +3867,8 @@ function showLayout(key) {
   $("layNote").textContent = res.hash === inputHash(cur) ? "" : "שינית את הטבלאות אחרי החישוב. לחץ 'חזרה לטבלאות' ואז 'חשב שוב'.";
   if (photoWarn && photoWarn.id === cur.id) $("layNote").textContent = (photoWarn.text + " " + $("layNote").textContent).trim();
   const gbad = groupCheck(res.r.layouts[key].parts || [], +(cur.kerf === "" ? 4 : cur.kerf) || 0);
+  const gsplit = (res.r.notes || []).filter(t => /חילקתי אותה/.test(t)).map(t => (t.match(/הקבוצה '([^']+)'/) || [])[1]).filter(Boolean);
+  if (gsplit.length) gbad.push(...gsplit.filter(g => !gbad.includes(g)));
   if (gbad.length) $("layNote").textContent = (`⚠ בדיקה: בקבוצה ${gbad.join(", ")} יש חלק שלא צמוד לשאר הקבוצה ברצף. בדוק לפני שחותכים. `) + $("layNote").textContent;
   $("editMode").hidden = !matchMedia("(pointer: coarse)").matches;
   $("zoomBtn").hidden = innerWidth > 720 && !APP.zoom;
@@ -4359,6 +4361,16 @@ const STOCK_COLS = [
 ];
 // שאריות פנויות לעבודה הזו: לא נוצלו (או נוצלו בהרצה קודמת של אותה עבודה), ולא נוצרו ממנה עצמה
 const stockFor = job => stock.filter(r => (!r.used || r.used === job) && r.source !== job && +r.length > 0 && +r.width > 0);
+// לאיזה לוח בעבודה שארית שייכת: לפי החומר או שם הלוח, וגם כשכתוב רק חלק מהמילים ("דומיסיל אגוז המלך" = "דומיסיל דמוי עץ אגוז המלך")
+const mkey = m => String(m || "").toLowerCase().replace(/מ"מ|מ''מ|mm|[\s\-_"'״׳.]/g, "");
+const mwords = m => String(m || "").toLowerCase().replace(/מ"מ|מ''מ|mm|["'״׳.]/g, " ").split(/[\s\-_]+/).filter(Boolean);
+function stockBoard(r, boards) {
+  const k = mkey(r.material); if (!k) return null;
+  const ok = b => [b.material, b.name].some(m => mkey(m) && (mkey(m) === k ||
+    (() => { const a = mwords(r.material), w = mwords(m); return a.length > 1 && a.every(x => w.includes(x)); })()));
+  return boards.find(b => String(b.length).trim() && String(b.width).trim() && ok(b)) || null;
+}
+const stockForJob = (job, boards) => stockFor(job).map(r => { const b = stockBoard(r, boards); return b ? Object.assign({}, r, { material: b.material || b.name, label: r.material }) : null; }).filter(Boolean);
 const projName = id => { const p = projects.find(q => q.id === id); return p ? projTitle(p) : (id ? "פרויקט שנמחק" : ""); };
 let stockTimer = null;
 function saveStockSoon() {
@@ -4381,9 +4393,12 @@ function renderStock() {
   if (!rows.length) tb.innerHTML = `<tr><td colspan="8" class="muted" style="padding:14px">המלאי ריק. שאריות נכנסות לכאן כשלוחצים בפריסה "עדכן מלאי: חתכתי את זה", או בכפתור "+ שארית".</td></tr>`;
   for (const r of rows) {
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td class="n">${r.id}</td>` + STOCK_COLS.map(c => `<td class="${c.cls} k-${c.k}" data-label="${c.t}"><input type="text" ${c.type === "num" ? 'inputmode="decimal" class="numf"' : ""} data-k="${c.k}" aria-label="${c.t}" autocomplete="off"></td>`).join("") +
+    tr.innerHTML = `<td class="n">${r.id}</td>` + STOCK_COLS.map(c => c.k === "material" ? `<td class="${c.cls} k-material" data-label="${c.t}"><select data-k="material" aria-label="${c.t}" style="font:inherit;font-size:16px;width:100%;padding:7px 6px;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink)">${stockMatOptions(r.material)}</select></td>` : `<td class="${c.cls} k-${c.k}" data-label="${c.t}"><input type="text" ${c.type === "num" ? 'inputmode="decimal" class="numf"' : ""} data-k="${c.k}" aria-label="${c.t}" autocomplete="off"></td>`).join("") +
       `<td class="muted k-src" data-label="מאיפה" style="font-size:14px"></td><td class="muted k-date" data-label="תאריך" style="font-size:14px;white-space:nowrap"></td><td class="k-state" data-label="מצב" style="font-size:14px"></td>` +
       `<td class="k-del"><button class="del" title="מחק שארית" aria-label="מחק שארית">×</button></td>`;
+    const sel = tr.querySelector("select");
+    sel.value = r.material || "";
+    sel.onchange = () => { r.material = sel.value; saveStockSoon(); };
     tr.querySelectorAll("input").forEach(inp => {
       const c = STOCK_COLS.find(q => q.k === inp.dataset.k);
       inp.value = r[c.k] ?? "";
@@ -4399,11 +4414,19 @@ function renderStock() {
     tb.appendChild(tr);
   }
 }
+// הלוחות הקבועים (★) לבחירה, כך שהחומר של השארית כתוב בדיוק כמו בלוח
+function stockMatOptions(cur) {
+  const names = [...new Set(lib.map(b => String(b.name || b.material || "").trim()).filter(Boolean))];
+  if (cur && !names.includes(cur)) names.unshift(cur);
+  const esc = t => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  return `<option value="">בחר לוח…</option>` + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+}
 $("stockShowUsed").onchange = renderStock;
 $("stockOpen").onclick = async () => { show("stock"); stock = await Store.getStock(); renderStock(); };
 $("addStock").onclick = () => {
   const id = Math.max(0, ...stock.map(r => r.id)) + 1;
-  const mat = (stock.find(r => !r.used) || {}).material || "";
+  const last = [...stock].reverse().find(r => r.material);
+  const mat = last ? last.material : (lib[0] ? String(lib[0].name || lib[0].material || "") : "");
   stock.push({ id, material: mat, length: "", width: "", source: "", date: new Date().toISOString().slice(0, 10), used: "" });
   $("stockShowUsed").checked = $("stockShowUsed").checked;
   renderStock(); saveStockSoon();
